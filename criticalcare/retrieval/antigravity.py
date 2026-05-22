@@ -6,14 +6,46 @@ already-synthesized text through another LLM compounds hallucination risk.
 """
 
 import logging
+import os
+import re
 
 import httpx
+from pydantic import ValidationError
 
 from criticalcare.config import settings
 from criticalcare.models.retrieval import RetrievedChunk
 from criticalcare.retrieval.base import KnowledgeSourceProvider
 
 logger = logging.getLogger(__name__)
+
+_PMID_FILENAME_RE = re.compile(r"^(\d+)_abstract\.txt$", re.IGNORECASE)
+
+
+def _normalize_source(chunk: RetrievedChunk) -> RetrievedChunk:
+    """Convert raw file-system paths from Antigravity into readable citation labels.
+
+    Antigravity stores source as the absolute path of the ingested file
+    (e.g. /home/olaiya/Antigravity/.../38272210_abstract.txt).  We convert
+    that to 'PubMed PMID:38272210' and back-fill the pmid field when it was
+    empty, so citations display cleanly and remain traceable.
+    """
+    source = chunk.source
+    pmid = chunk.pmid
+
+    if "/" in source or "\\" in source:
+        basename = os.path.basename(source)
+        m = _PMID_FILENAME_RE.match(basename)
+        if m:
+            extracted = m.group(1)
+            source = f"PubMed PMID:{extracted}"
+            if not pmid:
+                pmid = extracted
+        else:
+            source = os.path.splitext(basename)[0]
+
+    if source != chunk.source or pmid != chunk.pmid:
+        return chunk.model_copy(update={"source": source, "pmid": pmid})
+    return chunk
 
 
 class AntigravityProvider(KnowledgeSourceProvider):
@@ -60,8 +92,8 @@ class AntigravityProvider(KnowledgeSourceProvider):
         chunks: list[RetrievedChunk] = []
         for c in data.get("chunks", []):
             try:
-                chunks.append(RetrievedChunk(**c))
-            except (TypeError, ValueError) as e:
+                chunks.append(_normalize_source(RetrievedChunk(**c)))
+            except (TypeError, ValueError, ValidationError) as e:
                 logger.warning("Skipping malformed Antigravity chunk: %s", e)
         return chunks
 
