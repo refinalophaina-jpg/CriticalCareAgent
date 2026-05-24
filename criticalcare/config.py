@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     antigravity_url: str = "http://antigravity.local:8080"
     antigravity_api_key: str | None = None
-    antigravity_timeout_sec: float = 2.5
+    antigravity_timeout_sec: float = 8.0
 
     reasoning_temperature: float = 0.1
     synthesis_temperature: float = 0.0

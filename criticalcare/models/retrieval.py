@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class RetrievedChunk(BaseModel):
@@ -11,22 +11,17 @@ class RetrievedChunk(BaseModel):
     excerpt_id: str = Field(..., description="Stable identifier for traceability in citations")
     text: str = Field(..., description="Verbatim excerpt — never LLM-summarized")
     source: str = Field(..., description="Label, e.g. 'IDSA 2023 VAP Guideline'")
-    evidence_type: Literal[
-        "meta_analysis",
-        "systematic_review",
-        "RCT",
-        "PK_study",
-        "observational",
-        "guideline",
-        "case_series",
-        "package_insert",
-        "expert_opinion",
-        "emergency_cache",
-    ]
+    # Free string — Antigravity metadata may use any value; "guideline" is the current default.
+    evidence_type: str
     year: int | None = None
     pmid: str | None = None
     doi: str | None = None
     relevance_score: float | None = None
+
+    @field_validator("pmid", "doi", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, v: object) -> object:
+        return None if v == "" else v
 
 
 class RetrievalResult(BaseModel):
