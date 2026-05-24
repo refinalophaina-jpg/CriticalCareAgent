@@ -39,6 +39,7 @@ coverage.xml
 data/audit.jsonl
 data/audit-*.jsonl
 data/sessions/
+!data/.gitkeep
 
 # OS
 .DS_Store

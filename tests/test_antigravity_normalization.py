@@ -10,9 +10,6 @@ and confirms:
   5. End-to-end through HybridRetriever: degraded=False, chunks have clean sources
 """
 
-from unittest.mock import AsyncMock
-
-import httpx
 import pytest
 import respx
 
@@ -178,6 +175,35 @@ class TestNormalizeSource:
             chunk = _normalize_source(RetrievedChunk(**raw))
             assert "/home/" not in chunk.source, f"File path leaked: {chunk.source}"
             assert "\\" not in chunk.source, f"Backslash path leaked: {chunk.source}"
+
+    def test_slash_in_guideline_name_not_treated_as_path(self):
+        for name in ["HAP/VAP Guideline", "NSTEMI/UA Protocol", "ACS/STEMI 2024"]:
+            chunk = RetrievedChunk(
+                excerpt_id="x", text="text", source=name, evidence_type="guideline"
+            )
+            result = _normalize_source(chunk)
+            assert result.source == name
+
+    def test_url_not_treated_as_path(self):
+        chunk = RetrievedChunk(
+            excerpt_id="x",
+            text="text",
+            source="https://pubmed.ncbi.nlm.nih.gov/38272210",
+            evidence_type="guideline",
+        )
+        result = _normalize_source(chunk)
+        assert result.source == "https://pubmed.ncbi.nlm.nih.gov/38272210"
+
+    def test_windows_path_normalized(self):
+        chunk = RetrievedChunk(
+            excerpt_id="x",
+            text="text",
+            source="C:\\Users\\data\\38272210_abstract.txt",
+            evidence_type="study",
+        )
+        result = _normalize_source(chunk)
+        assert result.source == "PubMed PMID:38272210"
+        assert result.pmid == "38272210"
 
 
 class TestAntigravityProviderEndToEnd:

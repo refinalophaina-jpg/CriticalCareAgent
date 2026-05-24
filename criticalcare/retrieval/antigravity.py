@@ -6,7 +6,6 @@ already-synthesized text through another LLM compounds hallucination risk.
 """
 
 import logging
-import os
 import re
 
 import httpx
@@ -21,6 +20,13 @@ logger = logging.getLogger(__name__)
 _PMID_FILENAME_RE = re.compile(r"^(\d+)_abstract\.txt$", re.IGNORECASE)
 
 
+def _is_file_path(s: str) -> bool:
+    """Determine if a string is a filesystem path (not a guideline name with slashes)."""
+    if s.startswith("/") or s.startswith("\\"):
+        return True
+    return len(s) > 2 and s[1] == ":"
+
+
 def _normalize_source(chunk: RetrievedChunk) -> RetrievedChunk:
     """Convert raw file-system paths from Antigravity into readable citation labels.
 
@@ -32,8 +38,8 @@ def _normalize_source(chunk: RetrievedChunk) -> RetrievedChunk:
     source = chunk.source
     pmid = chunk.pmid
 
-    if source.startswith("/") or source.startswith("\\") or (len(source) > 2 and source[1] == ":"):
-        basename = os.path.basename(source)
+    if _is_file_path(source):
+        basename = source.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
         m = _PMID_FILENAME_RE.match(basename)
         if m:
             extracted = m.group(1)
@@ -41,7 +47,8 @@ def _normalize_source(chunk: RetrievedChunk) -> RetrievedChunk:
             if not pmid:
                 pmid = extracted
         else:
-            source = os.path.splitext(basename)[0]
+            dot_pos = basename.rfind(".")
+            source = basename[:dot_pos] if dot_pos > 0 else basename
 
     if source != chunk.source or pmid != chunk.pmid:
         return chunk.model_copy(update={"source": source, "pmid": pmid})

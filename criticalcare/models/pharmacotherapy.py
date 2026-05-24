@@ -104,18 +104,7 @@ class Citation(BaseModel):
     year: int | None = None
     pmid: str | None = None
     doi: str | None = None
-    evidence_type: Literal[
-        "meta_analysis",
-        "systematic_review",
-        "RCT",
-        "PK_study",
-        "observational",
-        "guideline",
-        "case_series",
-        "package_insert",
-        "expert_opinion",
-        "emergency_cache",
-    ]
+    evidence_type: str = Field(..., description="Evidence classification from source")
 
 
 class SelfCritique(BaseModel):
