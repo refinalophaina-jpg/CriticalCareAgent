@@ -38,6 +38,15 @@ def antimicrobial_context() -> PatientContext:
     )
 
 
+@pytest.fixture
+def uncovered_context() -> PatientContext:
+    return PatientContext(
+        drug_in_question="rituximab",
+        diagnosis="diffuse large B-cell lymphoma",
+        renal=RenalFunction(),
+    )
+
+
 def test_infer_domain_acls(acls_context):
     assert infer_domain(acls_context) == "acls"
 
@@ -92,15 +101,28 @@ async def test_http_error_falls_back(acls_context):
     assert result.degraded is True
 
 
-async def test_no_coverage_raises_unavailable(antimicrobial_context):
-    """Antimicrobial query has no emergency_cache coverage — must raise, not fabricate."""
+async def test_no_coverage_raises_unavailable(uncovered_context):
+    """Drug with no emergency_cache coverage — must raise, not fabricate."""
     ag = AntigravityProvider()
     ag.retrieve = AsyncMock(side_effect=httpx.TimeoutException("offline"))
 
     retriever = HybridRetriever(antigravity=ag, emergency_cache=EmergencyCache())
 
     with pytest.raises(RetrievalUnavailableError):
-        await retriever.retrieve(antimicrobial_context)
+        await retriever.retrieve(uncovered_context)
+
+
+async def test_antimicrobial_cache_fallback(antimicrobial_context):
+    """Meropenem has emergency_cache coverage — degraded mode, not error."""
+    ag = AntigravityProvider()
+    ag.retrieve = AsyncMock(side_effect=httpx.TimeoutException("offline"))
+
+    retriever = HybridRetriever(antigravity=ag, emergency_cache=EmergencyCache())
+    result = await retriever.retrieve(antimicrobial_context)
+
+    assert result.source == "emergency_cache"
+    assert result.degraded is True
+    assert any("meropenem" in c.excerpt_id for c in result.chunks)
 
 
 async def test_empty_antigravity_response_falls_back(acls_context):

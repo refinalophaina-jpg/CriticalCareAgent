@@ -1,7 +1,14 @@
 """Emergency cache lookup tests. The cache is a small literal dict — tests
 verify lookup heuristics and ensure the highest-acuity drugs are present."""
 
-from criticalcare.retrieval.emergency_cache import EMERGENCY_DRUG_DATA, EmergencyCache
+from datetime import date, timedelta
+
+from criticalcare.retrieval.emergency_cache import (
+    CACHE_VERSION,
+    EMERGENCY_DRUG_DATA,
+    LAST_REVIEWED_DATE,
+    EmergencyCache,
+)
 
 
 def test_acls_drugs_present():
@@ -52,3 +59,44 @@ def test_has_coverage():
     cache = EmergencyCache()
     assert cache.has_coverage("epinephrine") is True
     assert cache.has_coverage("zyzzyx") is False
+
+
+def test_antimicrobial_drugs_present():
+    expected = {"meropenem", "vancomycin", "piperacillin_tazobactam", "cefepime", "ceftriaxone"}
+    actual = set(EMERGENCY_DRUG_DATA["antimicrobial"].keys())
+    assert expected.issubset(actual)
+
+
+def test_anticoagulation_drugs_present():
+    expected = {"heparin_infusion", "enoxaparin", "argatroban"}
+    actual = set(EMERGENCY_DRUG_DATA["anticoagulation"].keys())
+    assert expected.issubset(actual)
+
+
+def test_sedation_drugs_present():
+    expected = {"propofol_infusion", "dexmedetomidine", "fentanyl_infusion"}
+    actual = set(EMERGENCY_DRUG_DATA["sedation_analgesia"].keys())
+    assert expected.issubset(actual)
+
+
+def test_cache_version_metadata():
+    assert CACHE_VERSION
+    assert LAST_REVIEWED_DATE
+
+
+def test_cache_freshness():
+    """Intentional time-bomb: fails if cache not reviewed within 24 months."""
+    reviewed = date.fromisoformat(LAST_REVIEWED_DATE)
+    max_age = timedelta(days=730)
+    assert date.today() - reviewed <= max_age, (
+        f"Emergency cache review overdue. LAST_REVIEWED_DATE={LAST_REVIEWED_DATE} "
+        f"is older than 24 months. Review all entries against current guidelines."
+    )
+
+
+def test_all_entries_have_source():
+    for domain, drugs in EMERGENCY_DRUG_DATA.items():
+        for drug_key, entry in drugs.items():
+            assert "source" in entry and entry["source"], (
+                f"{domain}/{drug_key} missing source"
+            )

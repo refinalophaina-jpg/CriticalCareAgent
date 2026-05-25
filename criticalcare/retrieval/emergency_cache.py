@@ -1,4 +1,4 @@
-"""Hardcoded life-safety fallback for ACLS / RSI / push-dose pressors / status.
+"""Hardcoded life-safety fallback for high-acuity clinical scenarios.
 
 When the Antigravity Optiplex is unreachable, the reasoning chain still needs to
 produce safe answers for the highest-acuity scenarios. This module ships verified
@@ -7,10 +7,14 @@ doses inline so a network outage cannot block life-saving math.
 Citations follow each entry — when chunks are returned to the synthesis prompt,
 the LLM is anchored to these specific sources rather than parametric memory.
 
-Sources: AHA ACLS 2020; standard ED RSI references; ACEP clinical policies.
+Sources: AHA ACLS 2020; ACEP clinical policies; IDSA guidelines; CHEST 2021;
+PADIS 2018; ASH HIT 2018; Sanford Guide 2025.
 """
 
 from criticalcare.models.retrieval import RetrievedChunk
+
+CACHE_VERSION = "2.0.0"
+LAST_REVIEWED_DATE = "2026-05-24"
 
 EMERGENCY_DRUG_DATA: dict[str, dict[str, dict]] = {
     "acls": {
@@ -162,6 +166,125 @@ EMERGENCY_DRUG_DATA: dict[str, dict[str, dict]] = {
             "caution": "Hypoglycemia — common in CKD, lower BMI, BG <150; "
             "consider 5 units in these patients",
             "source": "Standard hyperkalemia bundle",
+        },
+    },
+    "antimicrobial": {
+        "meropenem": {
+            "indication": "Empiric Gram-negative coverage (VAP, HAP, cIAI, febrile neutropenia)",
+            "dose": "1-2 g IV q8h (standard infusion 30 min; extended infusion over 3h "
+            "preferred for enhanced T>MIC). CRRT: 1 g IV q8-12h depending on effluent rate. "
+            "CrCl <25 mL/min (non-CRRT): 0.5-1 g IV q12h",
+            "route": "IV",
+            "caution": "Seizure risk at high doses, especially with renal impairment. "
+            "Cross-reactivity with penicillin allergy <1%. Lowers valproic acid levels "
+            "significantly — avoid combination",
+            "source": "IDSA HAP/VAP Guidelines 2016; Sanford Guide 2025",
+        },
+        "vancomycin": {
+            "indication": "MRSA coverage (bacteremia, pneumonia, endocarditis, skin/soft tissue)",
+            "dose": "Loading dose 25-30 mg/kg IV (actual body weight, max 3 g); "
+            "maintenance: AUC-guided dosing target AUC/MIC 400-600 mg*h/L. "
+            "Traditional trough-based: 15-20 mg/kg IV q8-12h",
+            "route": "IV (infuse over 1-2h; rate <=1 g/h to avoid Red Man Syndrome)",
+            "caution": "Nephrotoxic — monitor SCr daily; AUC-guided dosing preferred over "
+            "trough-only. Concurrent nephrotoxins (pip-tazo, aminoglycosides) increase AKI risk. "
+            "CRRT: 15-20 mg/kg IV q24-48h guided by levels",
+            "source": "IDSA/ASHP/SIDP Vancomycin Guidelines 2020 (Rybak MJ et al.)",
+        },
+        "piperacillin_tazobactam": {
+            "indication": "Empiric broad-spectrum coverage (HAP, cIAI, diabetic foot, "
+            "febrile neutropenia)",
+            "dose": "4.5 g IV q6h (extended infusion over 4h preferred for enhanced T>MIC). "
+            "CrCl 20-40: 3.375 g IV q6h; CrCl <20: 2.25 g IV q6h; "
+            "CRRT: 4.5 g IV q8h",
+            "route": "IV",
+            "caution": "AKI risk when combined with vancomycin (controversial but FDA-flagged). "
+            "Sodium load ~9.4 mEq per 4.5 g dose — consider in fluid-restricted patients. "
+            "Not active against ESBL producers",
+            "source": "Sanford Guide 2025; IDSA cIAI Guidelines 2010 (updated 2017)",
+        },
+        "cefepime": {
+            "indication": "Antipseudomonal cephalosporin (HAP/VAP, febrile neutropenia, cUTI)",
+            "dose": "2 g IV q8h (extend infusion over 3h for MIC >=4). "
+            "CrCl 30-60: 2 g q12h; CrCl 11-29: 1 g q12h; "
+            "HD: 1 g after each session",
+            "route": "IV",
+            "caution": "Neurotoxicity (encephalopathy, seizures, myoclonus) especially in "
+            "renal impairment — dose-reduce strictly. Not ESBL-stable",
+            "source": "Sanford Guide 2025; FDA Safety Communication (cefepime neurotoxicity)",
+        },
+        "ceftriaxone": {
+            "indication": "Community-acquired pneumonia, meningitis, GC infections, SBP prophylaxis",
+            "dose": "1-2 g IV q24h; meningitis: 2 g IV q12h",
+            "route": "IV/IM",
+            "caution": "Do NOT mix with calcium-containing solutions (neonatal risk). "
+            "Biliary sludging with prolonged use. No renal dose adjustment needed",
+            "source": "IDSA CAP Guidelines 2019; Sanford Guide 2025",
+        },
+    },
+    "anticoagulation": {
+        "heparin_infusion": {
+            "indication": "VTE treatment, ACS, PE, bridge to warfarin, DIC",
+            "dose": "VTE: bolus 80 units/kg IV then 18 units/kg/h infusion. "
+            "ACS: bolus 60 units/kg (max 4000 units) then 12 units/kg/h (max 1000 units/h). "
+            "Titrate to aPTT 1.5-2.5x control per institutional nomogram",
+            "route": "IV continuous infusion",
+            "caution": "HIT risk after day 5 — monitor platelets q2-3 days. "
+            "Reversal: protamine 1 mg per 100 units heparin given in last 2-3h",
+            "source": "CHEST VTE Guidelines 2021",
+        },
+        "enoxaparin": {
+            "indication": "VTE prophylaxis, VTE treatment, ACS (NSTEMI/UA)",
+            "dose": "VTE prophylaxis: 40 mg SQ daily (30 mg daily if CrCl <30). "
+            "VTE treatment: 1 mg/kg SQ q12h or 1.5 mg/kg SQ daily. "
+            "CrCl <30: 1 mg/kg SQ daily (treatment dose)",
+            "route": "SQ",
+            "caution": "Accumulates in renal failure — monitor anti-Xa if CrCl <30. "
+            "Avoid in severe obesity (>150 kg) without anti-Xa monitoring. "
+            "Spinal/epidural hematoma risk with neuraxial procedures",
+            "source": "CHEST VTE Guidelines 2021; enoxaparin prescribing information",
+        },
+        "argatroban": {
+            "indication": "Anticoagulation in confirmed/suspected HIT",
+            "dose": "Start 2 mcg/kg/min IV (no bolus); reduce to 0.5 mcg/kg/min in "
+            "hepatic impairment. Target aPTT 1.5-3x baseline (max 100 sec)",
+            "route": "IV continuous infusion",
+            "caution": "Hepatically cleared — reduce dose in liver disease (Child-Pugh B/C). "
+            "Artificially elevates INR — overlap with warfarin requires special "
+            "transition protocol. Half-life ~45 min",
+            "source": "ASH HIT Guidelines 2018; argatroban prescribing information",
+        },
+    },
+    "sedation_analgesia": {
+        "propofol_infusion": {
+            "indication": "ICU sedation (mechanically ventilated patients)",
+            "dose": "5-50 mcg/kg/min IV; start low and titrate to RASS target. "
+            "Avoid >80 mcg/kg/min or >48h without triglyceride monitoring",
+            "route": "IV continuous infusion",
+            "caution": "Propofol-related infusion syndrome (PRIS) risk with prolonged/high-dose "
+            "use: monitor triglycerides, CK, lactate q48h. Hypotension. "
+            "Caloric contribution: 1.1 kcal/mL (lipid emulsion) — adjust nutrition",
+            "source": "PADIS Guidelines 2018 (Devlin JW et al., Crit Care Med)",
+        },
+        "dexmedetomidine": {
+            "indication": "ICU sedation (light-to-moderate); facilitate extubation; delirium",
+            "dose": "0.2-1.5 mcg/kg/h IV; optional loading dose 0.5-1 mcg/kg over 10 min "
+            "(omit in hemodynamically unstable patients)",
+            "route": "IV continuous infusion",
+            "caution": "Bradycardia and hypotension (especially with loading dose). "
+            "Does not provide deep sedation alone — may need adjunct for procedures. "
+            "No respiratory depression — advantage for extubation trials",
+            "source": "PADIS Guidelines 2018; MENDS2 trial (Crit Care Med 2021)",
+        },
+        "fentanyl_infusion": {
+            "indication": "ICU analgesia; procedural sedation adjunct; intubated patient pain",
+            "dose": "25-200 mcg/h IV (0.5-3 mcg/kg/h); bolus 25-100 mcg IV for breakthrough. "
+            "No renal dose adjustment (hepatic metabolism). Accumulates with prolonged use",
+            "route": "IV continuous infusion",
+            "caution": "Chest wall rigidity with rapid high-dose bolus (>5 mcg/kg). "
+            "Serotonin syndrome risk with MAOIs/SSRIs. "
+            "Tachyphylaxis — increasing requirements may signal uncontrolled pain source",
+            "source": "PADIS Guidelines 2018; Barr J et al., Crit Care Med 2013",
         },
     },
 }
