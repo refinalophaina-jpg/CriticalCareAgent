@@ -17,11 +17,29 @@ cp .env.example .env    # fill in API keys
 ```bash
 make test               # run all tests
 make lint               # ruff check
-make typecheck          # mypy strict
+make typecheck          # mypy
 make check              # lint + typecheck + test
 make run-cli            # interactive REPL
 make run-api            # FastAPI on :8000
 make health             # probe LLM + Antigravity
+make mock-ag            # start mock Antigravity on :8080
+make verify-live        # exercise live retrieval against mock-ag (no LLM needed)
+```
+
+## Local development without live services
+
+Two helpers in `scripts/` let you exercise the retrieval half without the
+real Antigravity Optiplex or any LLM key:
+
+- `scripts/mock_antigravity.py` — FastAPI stub on `:8080` with canned
+  meropenem/vancomycin chunks (file-path sources, free-string
+  evidence_types — same shape as the real server).
+- `scripts/verify_live_retrieval.py` — drives `HybridRetriever` against
+  the mock and reports the normalized chunks plus PASS/FAIL checks.
+
+```bash
+make mock-ag &          # start in background
+make verify-live        # confirm end-to-end retrieval works
 ```
 
 ## Architecture

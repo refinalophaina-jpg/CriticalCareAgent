@@ -11,6 +11,7 @@ References:
 - Pugh RN et al. Br J Surg 1973;60:646-9.
 """
 
+import contextlib
 from typing import Literal
 
 from criticalcare.models.patient import PatientContext
@@ -101,7 +102,7 @@ def compute_pk_facts(ctx: PatientContext) -> dict:
         and ctx.renal.scr_mgdl is not None
         and ctx.sex is not None
     ):
-        try:
+        with contextlib.suppress(ValueError):
             out["crcl_mlmin"] = round(
                 cockcroft_gault(
                     age=ctx.age,
@@ -111,8 +112,6 @@ def compute_pk_facts(ctx: PatientContext) -> dict:
                 ),
                 1,
             )
-        except ValueError:
-            pass
 
     if ctx.height_cm is not None and ctx.sex is not None:
         ibw = ideal_body_weight(ctx.height_cm, ctx.sex)

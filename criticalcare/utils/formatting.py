@@ -76,15 +76,18 @@ def render_response(console: Console, response: ClinicalResponse) -> None:
         itable.add_column("Severity")
         itable.add_column("Mechanism")
         itable.add_column("Management")
-        for i in response.interactions:
+        for interaction in response.interactions:
             color = {
                 "contraindicated": "bold red",
                 "major": "red",
                 "moderate": "yellow",
                 "minor": "white",
-            }.get(i.severity, "white")
+            }.get(interaction.severity, "white")
             itable.add_row(
-                i.perpetrator_drug, f"[{color}]{i.severity}[/{color}]", i.mechanism, i.management
+                interaction.perpetrator_drug,
+                f"[{color}]{interaction.severity}[/{color}]",
+                interaction.mechanism,
+                interaction.management,
             )
         console.print(itable)
 

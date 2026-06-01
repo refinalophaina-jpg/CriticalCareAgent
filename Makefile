@@ -1,4 +1,4 @@
-.PHONY: install test test-cov lint lint-fix typecheck format run-cli run-api health check all
+.PHONY: install test test-cov lint lint-fix typecheck format run-cli run-api health check all mock-ag verify-live
 
 install:
 	pip install -e ".[dev]"
@@ -16,7 +16,7 @@ lint-fix:
 	ruff check --fix criticalcare/ tests/
 
 typecheck:
-	mypy criticalcare/
+	python -m mypy criticalcare/
 
 format:
 	ruff format criticalcare/ tests/
@@ -29,6 +29,12 @@ run-api:
 
 health:
 	criticalcare health
+
+mock-ag:
+	python scripts/mock_antigravity.py
+
+verify-live:
+	ANTIGRAVITY_URL=http://127.0.0.1:8080 python scripts/verify_live_retrieval.py
 
 check: lint typecheck test
 

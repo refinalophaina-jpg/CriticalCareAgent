@@ -46,18 +46,19 @@ class AnthropicProvider(LLMProvider):
         temperature: float = 0.0,
         max_tokens: int = 8192,
     ) -> dict[str, Any]:
-        tool = {
-            "name": schema_name,
-            "description": f"Structured output conforming to the {schema_name} schema",
-            "input_schema": response_schema,
-        }
         msg = await self.client.messages.create(
             model=self.model,
             max_tokens=max_tokens,
             temperature=temperature,
             system=system_prompt,
             messages=[{"role": "user", "content": user_message}],
-            tools=[tool],
+            tools=[
+                {
+                    "name": schema_name,
+                    "description": f"Structured output conforming to the {schema_name} schema",
+                    "input_schema": response_schema,
+                }
+            ],
             tool_choice={"type": "tool", "name": schema_name},
         )
         for block in msg.content:

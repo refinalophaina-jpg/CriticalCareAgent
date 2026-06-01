@@ -16,8 +16,5 @@ DEGRADED_BANNER = (
 
 
 def inject_disclaimer(response: ClinicalResponse) -> ClinicalResponse:
-    if response.degraded_mode:
-        full = DEGRADED_BANNER + CLINICAL_DISCLAIMER
-    else:
-        full = CLINICAL_DISCLAIMER
+    full = DEGRADED_BANNER + CLINICAL_DISCLAIMER if response.degraded_mode else CLINICAL_DISCLAIMER
     return response.model_copy(update={"disclaimer": full})

@@ -9,7 +9,7 @@ diagnostically essential for auditing safety incidents.
 import hashlib
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 
@@ -37,7 +37,7 @@ class AuditLog:
             return
 
         record = {
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "query_hash": hashlib.sha256(query.encode("utf-8")).hexdigest()[:16],
             "patient_context": response.patient_context.model_dump(exclude_none=True),
             "drug_recommendation": response.drug_recommendation.model_dump(),

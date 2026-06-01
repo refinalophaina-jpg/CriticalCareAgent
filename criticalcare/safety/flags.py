@@ -11,6 +11,8 @@ Sources for drug-set membership: CredibleMeds (QTc), commonly accepted nephrotox
 lists, Beers Criteria adjacency for NTI drugs.
 """
 
+from typing import Literal
+
 from criticalcare.models.pharmacotherapy import (
     ClinicalResponse,
     SafetyFlag,
@@ -82,11 +84,14 @@ def _has_drug(needle: str, haystack: set[str]) -> bool:
 
 
 def _make(
-    flag_type: SafetyFlagType, severity: str, detail: str, action: str
+    flag_type: SafetyFlagType,
+    severity: Literal["critical", "warning", "advisory"],
+    detail: str,
+    action: str,
 ) -> SafetyFlag:
     return SafetyFlag(
         flag_type=flag_type,
-        severity=severity,  # type: ignore[arg-type]
+        severity=severity,
         detail=detail,
         action_required=action,
         source="rule_engine",
